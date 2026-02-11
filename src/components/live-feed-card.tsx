@@ -98,7 +98,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
       </CardHeader>
       <CardContent>
         <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
-          {siteBg && <Image src={siteBg.imageUrl} alt="Construction Site" layout="fill" objectFit="cover" data-ai-hint={siteBg.imageHint} />}
+          {siteBg && <Image src={siteBg.imageUrl} alt="Construction Site" fill className="object-cover" data-ai-hint={siteBg.imageHint} />}
           <div className="absolute inset-0 bg-black/20" />
           
           {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-accent/70 bg-accent/20 flex items-center justify-center">
@@ -110,8 +110,8 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
               <h3 className="font-bold text-lg text-foreground">{detectedWorker.name}</h3>
               <p className="text-sm text-muted-foreground">ID: {detectedWorker.id}</p>
               <div className="mt-2 space-y-1 text-sm">
-                <p>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></p>
-                <p>Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></p>
+                <div>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></div>
+                <div>Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></div>
               </div>
             </div>
           )}
