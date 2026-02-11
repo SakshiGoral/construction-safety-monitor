@@ -16,6 +16,7 @@ import { format } from "date-fns"
 import { sendAlertNotification } from "@/ai/flows/send-alert-notification"
 import { errorEmitter } from "@/firebase/error-emitter"
 import { FirestorePermissionError } from "@/firebase/errors"
+import { SafetyReportCard } from "@/components/safety-report-card"
 
 export default function DashboardPage() {
   const firestore = useFirestore()
@@ -50,14 +51,14 @@ export default function DashboardPage() {
   const attendanceData = attendance || [];
   const alertsData = alerts || [];
 
-  const handleAddWorker = async (workerData: WorkerFormData) => {
+  const handleAddWorker = async (workerData: WorkerFormData, faceImage: string | null) => {
     if (!firestore) return;
 
     const workerId = `W${((workers?.length || 0) + 1).toString().padStart(3, '0')}`;
     const newWorker: Omit<Worker, 'id'> = {
       ...workerData,
       workerId: workerId,
-      faceImageUrl: `https://picsum.photos/seed/${workerId}/100/100`,
+      faceImageUrl: faceImage || `https://picsum.photos/seed/${workerId}/100/100`,
     }
     
     const workersCollection = collection(firestore, 'workers') as CollectionReference<DocumentData>;
@@ -141,6 +142,7 @@ export default function DashboardPage() {
           </div>
           <div className="space-y-4 lg:col-span-1">
             <AlertsCard alerts={alertsData} />
+            <SafetyReportCard alerts={alertsData} />
             <AttendanceCard attendance={attendanceData} workers={workersData} />
             <WorkersCard workers={workersData} onAddWorker={handleAddWorker} />
           </div>

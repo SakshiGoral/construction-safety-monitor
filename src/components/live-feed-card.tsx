@@ -4,7 +4,7 @@ import * as React from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Alert as AlertType, Attendance, Worker } from "@/lib/types"
-import { Video } from "lucide-react"
+import { Video, TriangleAlert } from "lucide-react"
 import { format } from "date-fns"
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert"
 import { useToast } from "@/hooks/use-toast"
@@ -15,28 +15,32 @@ type LiveFeedCardProps = {
   onAddAttendance: (attendance: Omit<Attendance, 'id'>) => void
 }
 
-const VIOLATION_COOLDOWN = 20000 // 20 seconds for demo
+const VIOLATION_COOLDOWN = 10000 // 10 seconds for demo
 
 export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedCardProps) {
   const [detectedWorker, setDetectedWorker] = React.useState<Worker | null>(null)
   const [ppeStatus, setPpeStatus] = React.useState<{ helmet: boolean; jacket: boolean }>({ helmet: true, jacket: true })
   const [inUnsafeZone, setInUnsafeZone] = React.useState(false)
+  const [fallingObject, setFallingObject] = React.useState(false);
   const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | undefined>(undefined);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const { toast } = useToast();
 
   const lastAlertTimes = React.useRef<Record<string, number>>({})
 
-  const triggerAlert = React.useCallback((worker: Worker, violationType: AlertType['violationType']) => {
-    const key = `${worker.workerId}-${violationType}`
+  const triggerAlert = React.useCallback((worker: Worker | null, violationType: AlertType['violationType']) => {
+    const workerId = worker?.workerId || 'N/A';
+    const workerName = worker?.name || 'Unknown';
+    
+    const key = `${workerId}-${violationType}`
     const now = Date.now()
     const lastAlertTime = lastAlertTimes.current[key] || 0
 
     if (now - lastAlertTime > VIOLATION_COOLDOWN) {
       lastAlertTimes.current[key] = now
       onAddAlert({
-        workerId: worker.workerId,
-        workerName: worker.name,
+        workerId: workerId,
+        workerName: workerName,
         violationType,
         zone: violationType === 'Unsafe Zone' ? 'Zone C (Restricted)' : 'Zone A',
       })
@@ -77,12 +81,11 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
     if (workers.length === 0 || !hasCameraPermission) return
 
     const simulationInterval = setInterval(() => {
-      // 70% chance to detect a random worker
-      if (Math.random() < 0.7) {
+      // 80% chance to detect a random worker
+      if (Math.random() < 0.8) {
         const randomWorker = workers[Math.floor(Math.random() * workers.length)]
         setDetectedWorker(randomWorker)
         
-        // Mark attendance
         onAddAttendance({
           workerId: randomWorker.workerId,
           name: randomWorker.name,
@@ -90,22 +93,31 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
           time: format(new Date(), "HH:mm"),
         });
 
-        // Simulate PPE status (80% chance of being compliant)
-        const helmetOk = Math.random() < 0.8
-        const jacketOk = Math.random() < 0.8
+        // Simulate PPE status (75% chance of being compliant)
+        const helmetOk = Math.random() < 0.75
+        const jacketOk = Math.random() < 0.75
         setPpeStatus({ helmet: helmetOk, jacket: jacketOk })
         if (!helmetOk) triggerAlert(randomWorker, 'No Helmet')
         if (!jacketOk) triggerAlert(randomWorker, 'No Jacket')
 
-        // Simulate unsafe zone (10% chance)
-        const inZone = Math.random() < 0.1
+        // Simulate unsafe zone (15% chance)
+        const inZone = Math.random() < 0.15
         setInUnsafeZone(inZone)
         if (inZone) triggerAlert(randomWorker, 'Unsafe Zone')
 
       } else {
         setDetectedWorker(null)
+        setInUnsafeZone(false)
       }
-    }, 7000) // Run simulation every 7 seconds
+      
+      // Simulate falling object (5% chance, independent of worker detection)
+      if (Math.random() < 0.05) {
+        setFallingObject(true);
+        triggerAlert(null, 'Object Falling');
+        setTimeout(() => setFallingObject(false), 2000); // Animation duration
+      }
+
+    }, 5000) // Run simulation every 5 seconds
 
     return () => clearInterval(simulationInterval)
   }, [workers, onAddAttendance, triggerAlert, hasCameraPermission])
@@ -140,17 +152,23 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
             </div>
            )}
 
-          {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-accent/70 bg-accent/20 flex items-center justify-center">
-            <p className="text-white font-bold bg-accent/50 px-2 py-1 rounded">UNSAFE ZONE</p>
+          {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-red-500/70 bg-red-500/20 flex items-center justify-center">
+            <p className="text-white font-bold bg-red-500/50 px-2 py-1 rounded">UNSAFE ZONE</p>
           </div>}
+
+          {fallingObject && (
+            <div className="absolute top-0 left-1/4 animate-bounce">
+              <TriangleAlert className="h-16 w-16 text-yellow-400" fill="rgba(250, 204, 21, 0.5)" />
+            </div>
+          )}
 
           {detectedWorker && (
             <div className="absolute bottom-4 left-4 rounded-lg bg-background/80 p-4 backdrop-blur-sm shadow-lg animate-in fade-in-50">
               <h3 className="font-bold text-lg text-foreground">{detectedWorker.name}</h3>
               <p className="text-sm text-muted-foreground">ID: {detectedWorker.workerId}</p>
               <div className="mt-2 space-y-1 text-sm">
-                <div>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></div>
-                <div>Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></div>
+                <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
+                <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
               </div>
             </div>
           )}

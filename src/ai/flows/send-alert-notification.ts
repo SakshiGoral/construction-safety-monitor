@@ -13,7 +13,7 @@ import { z } from 'genkit';
 const AlertSchema = z.object({
     workerId: z.string(),
     workerName: z.string(),
-    violationType: z.enum(['No Helmet', 'No Jacket', 'Unsafe Zone']),
+    violationType: z.enum(['No Helmet', 'No Jacket', 'Unsafe Zone', 'Object Falling']),
     zone: z.string(),
 });
 

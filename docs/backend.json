@@ -76,7 +76,8 @@
           "enum": [
             "No Helmet",
             "No Jacket",
-            "Unsafe Zone"
+            "Unsafe Zone",
+            "Object Falling"
           ]
         },
         "timestamp": {

@@ -21,6 +21,7 @@ export function ViolationsChartCard({ alerts }: ViolationsChartCardProps) {
     { name: "No Helmet", total: alerts.filter(a => a.violationType === 'No Helmet').length },
     { name: "No Jacket", total: alerts.filter(a => a.violationType === 'No Jacket').length },
     { name: "Unsafe Zone", total: alerts.filter(a => a.violationType === 'Unsafe Zone').length },
+    { name: "Object Falling", total: alerts.filter(a => a.violationType === 'Object Falling').length },
   ]
 
   return (

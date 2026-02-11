@@ -18,7 +18,7 @@ import { Alert, AlertTitle, AlertDescription } from "./ui/alert"
 
 type WorkersCardProps = {
   workers: Worker[]
-  onAddWorker: (workerData: WorkerFormData) => void
+  onAddWorker: (workerData: WorkerFormData, faceImage: string | null) => void
 }
 
 const workerSchema = z.object({
@@ -70,6 +70,7 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
       }
        if (!open) {
         setCapturedImage(null);
+        setHasCameraPermission(undefined);
       }
     }
   }, [open]);
@@ -90,12 +91,10 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
   };
 
   const onSubmit: SubmitHandler<WorkerFormData> = (data) => {
-    // In a real app, you'd upload the `capturedImage` data URI to Firebase Storage
-    // and get a URL back to pass to onAddWorker.
-    // For this prototype, we'll just pass the form data and let the parent component handle image URLs.
-    onAddWorker(data)
-    form.reset()
-    setOpen(false)
+    onAddWorker(data, capturedImage);
+    form.reset();
+    setCapturedImage(null);
+    setOpen(false);
   }
 
   return (
@@ -126,6 +125,7 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
             </DialogHeader>
             <div className="space-y-4">
               <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
+                {hasCameraPermission === undefined && <div className="flex items-center justify-center h-full text-muted-foreground">Loading camera...</div>}
                 {hasCameraPermission && !capturedImage && <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />}
                 {hasCameraPermission === false && (
                     <div className="absolute inset-0 flex items-center justify-center p-4">
@@ -223,7 +223,11 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
       <CardContent>
         <ScrollArea className="h-[240px] pr-4">
             <div className="space-y-4">
-            {workers.map((worker) => (
+            {workers.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-center text-muted-foreground">
+                    <p>No workers registered yet.</p>
+                </div>
+            ) : workers.map((worker) => (
                 <div key={worker.id} className="flex items-center">
                 <Avatar className="h-9 w-9">
                     <AvatarImage src={worker.faceImageUrl} alt={worker.name} />

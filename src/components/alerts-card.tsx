@@ -14,6 +14,7 @@ const getViolationColor = (type: Alert['violationType']) => {
         case 'No Helmet': return 'bg-red-500';
         case 'No Jacket': return 'bg-yellow-500';
         case 'Unsafe Zone': return 'bg-orange-500';
+        case 'Object Falling': return 'bg-purple-500';
         default: return 'bg-gray-500';
     }
 }
@@ -23,7 +24,7 @@ export function AlertsCard({ alerts }: AlertsCardProps) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-accent" />
+          <AlertTriangle className="h-5 w-5 text-destructive" />
           Safety Alerts
         </CardTitle>
       </CardHeader>
@@ -46,7 +47,7 @@ export function AlertsCard({ alerts }: AlertsCardProps) {
                   <p className="text-sm font-medium leading-none">
                     {alert.workerName} - <span className="font-normal text-muted-foreground">{alert.workerId}</span>
                   </p>
-                  <Badge variant={alert.violationType === 'Unsafe Zone' ? "destructive" : "secondary"}>
+                  <Badge variant={alert.violationType === 'Unsafe Zone' || alert.violationType === 'No Helmet' ? "destructive" : "secondary"}>
                     {alert.violationType}
                   </Badge>
                   <p className="flex items-center text-xs text-muted-foreground">
