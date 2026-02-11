@@ -11,7 +11,9 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const SummarizeAlertsInputSchema = z.object({});
+const SummarizeAlertsInputSchema = z.object({
+  alerts: z.string().describe('A JSON string of the safety alerts array.'),
+});
 export type SummarizeAlertsInput = z.infer<typeof SummarizeAlertsInputSchema>;
 
 const SummarizeAlertsOutputSchema = z.object({
@@ -29,7 +31,7 @@ const prompt = ai.definePrompt({
   output: {schema: SummarizeAlertsOutputSchema},
   prompt: `You are an AI assistant tasked with summarizing safety alerts for a construction site.
   Your goal is to provide a concise overview of the alerts, highlighting any recurring issues or potential problem areas.
-  Consider the following alerts:
+  Consider the following alerts data (in JSON format):
   
   {{alerts}}
   
@@ -51,9 +53,7 @@ const summarizeAlertsFlow = ai.defineFlow(
     outputSchema: SummarizeAlertsOutputSchema,
   },
   async input => {
-    // TODO: Fetch alerts from Firebase
-    const alerts = 'No alerts available.'; // Replace with actual alerts data
-    const {output} = await prompt({...input, alerts});
+    const {output} = await prompt(input);
     return output!;
   }
 );

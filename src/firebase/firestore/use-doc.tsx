@@ -2,6 +2,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { DocumentReference, DocumentData } from 'firebase/firestore';
 import { onSnapshot } from 'firebase/firestore';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 export function useDoc<T>(ref: DocumentReference<DocumentData> | undefined | null) {
   const [data, setData] = useState<T | null>(null);
@@ -26,10 +28,16 @@ export function useDoc<T>(ref: DocumentReference<DocumentData> | undefined | nul
         setData(null);
       }
       setLoading(false);
+      setError(null);
     }, (err) => {
-      console.error(err);
       setError(err);
       setLoading(false);
+      
+      const permissionError = new FirestorePermissionError({
+        path: memoizedRef.path,
+        operation: 'get'
+      });
+      errorEmitter.emit('permission-error', permissionError);
     });
 
     return () => unsubscribe();

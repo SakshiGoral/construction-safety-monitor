@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { collection, addDoc, query, orderBy, where, serverTimestamp } from "firebase/firestore"
+import { collection, addDoc, query, orderBy, where, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
 import { useFirestore, useCollection } from "@/firebase"
 import { Alert, Attendance, Worker, WorkerFormData } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
@@ -14,13 +14,15 @@ import { WorkersCard } from "@/components/workers-card"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { sendAlertNotification } from "@/ai/flows/send-alert-notification"
+import { errorEmitter } from "@/firebase/error-emitter"
+import { FirestorePermissionError } from "@/firebase/errors"
 
 export default function DashboardPage() {
   const firestore = useFirestore()
   const { toast } = useToast()
 
   const workersRef = React.useMemo(() => firestore ? collection(firestore, 'workers') : null, [firestore]);
-  const { data: workers } = useCollection<Worker>(workersRef || undefined);
+  const { data: workers } = useCollection<Worker>(workersRef);
 
   const attendanceRef = React.useMemo(() => {
     if (!firestore) return null;
@@ -31,7 +33,7 @@ export default function DashboardPage() {
       orderBy('time', 'desc')
     );
   }, [firestore]);
-  const { data: attendance } = useCollection<Attendance>(attendanceRef || undefined);
+  const { data: attendance } = useCollection<Attendance>(attendanceRef);
 
   const alertsRef = React.useMemo(() => {
     if (!firestore) return null;
@@ -42,7 +44,7 @@ export default function DashboardPage() {
       orderBy('timestamp', 'desc')
     );
   }, [firestore]);
-  const { data: alerts } = useCollection<Alert>(alertsRef || undefined);
+  const { data: alerts } = useCollection<Alert>(alertsRef);
 
   const workersData = workers || [];
   const attendanceData = attendance || [];
@@ -51,26 +53,30 @@ export default function DashboardPage() {
   const handleAddWorker = async (workerData: WorkerFormData) => {
     if (!firestore) return;
 
-    try {
-      const workerId = `W${((workers?.length || 0) + 1).toString().padStart(3, '0')}`;
-      const newWorker: Omit<Worker, 'id'> = {
-        ...workerData,
-        workerId: workerId,
-        faceImageUrl: `https://picsum.photos/seed/${workerId}/100/100`,
-      }
-      await addDoc(collection(firestore, 'workers'), newWorker);
-      toast({
-        title: "Worker Registered",
-        description: `${workerData.name} has been added to the system.`,
-      })
-    } catch (e) {
-      console.error("Error adding worker: ", e);
-      toast({
-        variant: "destructive",
-        title: "Registration Failed",
-        description: "Could not save worker details.",
-      })
+    const workerId = `W${((workers?.length || 0) + 1).toString().padStart(3, '0')}`;
+    const newWorker: Omit<Worker, 'id'> = {
+      ...workerData,
+      workerId: workerId,
+      faceImageUrl: `https://picsum.photos/seed/${workerId}/100/100`,
     }
+    
+    const workersCollection = collection(firestore, 'workers') as CollectionReference<DocumentData>;
+    
+    addDoc(workersCollection, newWorker)
+      .then(() => {
+        toast({
+          title: "Worker Registered",
+          description: `${workerData.name} has been added to the system.`,
+        });
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: workersCollection.path,
+          operation: 'create',
+          requestResourceData: newWorker,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   }
 
   const handleAddAttendance = async (newAttendance: Omit<Attendance, "id">) => {
@@ -80,7 +86,16 @@ export default function DashboardPage() {
       att => att.workerId === newAttendance.workerId && att.date === newAttendance.date
     )
     if (!alreadyAttended) {
-      await addDoc(collection(firestore, 'attendance'), newAttendance);
+      const attendanceCollection = collection(firestore, 'attendance') as CollectionReference<DocumentData>;
+      addDoc(attendanceCollection, newAttendance)
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: attendanceCollection.path,
+            operation: 'create',
+            requestResourceData: newAttendance,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
     }
   }
 
@@ -92,7 +107,16 @@ export default function DashboardPage() {
       timestamp: serverTimestamp()
     }
     
-    await addDoc(collection(firestore, 'alerts'), newAlert);
+    const alertsCollection = collection(firestore, 'alerts') as CollectionReference<DocumentData>;
+    addDoc(alertsCollection, newAlert)
+     .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: alertsCollection.path,
+            operation: 'create',
+            requestResourceData: newAlert,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+     });
 
     // Send notification via AI flow
     sendAlertNotification({ alert: newAlertData });

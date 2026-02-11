@@ -2,6 +2,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Query, DocumentData } from 'firebase/firestore';
 import { onSnapshot } from 'firebase/firestore';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 // A utility hook to memoize Firestore queries.
 export const useMemoizedQuery = (queryFactory: () => Query | null | undefined) => {
@@ -30,10 +32,16 @@ export function useCollection<T extends DocumentData>(query: Query | null | unde
       })) as T[];
       setData(collectionData);
       setLoading(false);
+      setError(null);
     }, (err) => {
-      console.error(err);
       setError(err);
       setLoading(false);
+      
+      const permissionError = new FirestorePermissionError({
+        path: (query as any).path, // Note: Not all queries have a path. This is a simplification.
+        operation: 'list'
+      });
+      errorEmitter.emit('permission-error', permissionError);
     });
 
     return () => unsubscribe();
