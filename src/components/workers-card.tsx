@@ -6,34 +6,34 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Users, UserPlus } from "lucide-react"
-import type { Worker } from "@/lib/types"
+import { Users, UserPlus, Camera, Check } from "lucide-react"
+import type { Worker, WorkerFormData } from "@/lib/types"
 import { ScrollArea } from "./ui/scroll-area"
 import { useForm, SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "./ui/form"
 import { Textarea } from "./ui/textarea"
-import { useToast } from "@/hooks/use-toast"
+import { Alert, AlertTitle, AlertDescription } from "./ui/alert"
 
 type WorkersCardProps = {
   workers: Worker[]
-  onAddWorker: (worker: Worker) => void
+  onAddWorker: (workerData: WorkerFormData) => void
 }
 
 const workerSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
-  phone: z.string().regex(/^\d{10}$/, "Phone number must be 10 digits."),
+  phone: z.string().min(10, "Phone number is too short.").regex(/^\d+$/, "Invalid phone number."),
   email: z.string().email("Invalid email address."),
   address: z.string().min(5, "Address is too short."),
 })
 
-type WorkerFormData = z.infer<typeof workerSchema>
-
 export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
   const [open, setOpen] = React.useState(false)
-  const { toast } = useToast()
+  const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | undefined>(undefined);
+  const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
   const form = useForm<WorkerFormData>({
     resolver: zodResolver(workerSchema),
@@ -45,18 +45,55 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
     },
   })
 
-  const onSubmit: SubmitHandler<WorkerFormData> = (data) => {
-    const newWorkerId = `W${(workers.length + 1).toString().padStart(3, '0')}`
-    const newWorker: Worker = {
-      id: newWorkerId,
-      ...data,
-      faceImageUrl: `https://picsum.photos/seed/${newWorkerId}/100/100`,
+  React.useEffect(() => {
+    let stream: MediaStream | null = null;
+    const getCameraPermission = async () => {
+      if (open) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+        }
+      }
+    };
+
+    getCameraPermission();
+
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+       if (!open) {
+        setCapturedImage(null);
+      }
     }
-    onAddWorker(newWorker)
-    toast({
-      title: "Worker Registered",
-      description: `${data.name} has been added to the system.`,
-    })
+  }, [open]);
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        setCapturedImage(dataUri);
+      }
+    }
+  };
+
+  const onSubmit: SubmitHandler<WorkerFormData> = (data) => {
+    // In a real app, you'd upload the `capturedImage` data URI to Firebase Storage
+    // and get a URL back to pass to onAddWorker.
+    // For this prototype, we'll just pass the form data and let the parent component handle image URLs.
+    onAddWorker(data)
     form.reset()
     setOpen(false)
   }
@@ -80,13 +117,44 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
               Register
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Register New Worker</DialogTitle>
               <DialogDescription>
-                Fill in the details below. Face capture will be simulated.
+                Fill in the details below and capture a photo for face recognition.
               </DialogDescription>
             </DialogHeader>
+            <div className="space-y-4">
+              <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
+                {hasCameraPermission && !capturedImage && <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />}
+                {hasCameraPermission === false && (
+                    <div className="absolute inset-0 flex items-center justify-center p-4">
+                        <Alert variant="destructive">
+                            <AlertTitle>Camera Access Denied</AlertTitle>
+                            <AlertDescription>
+                                Cannot register worker without camera access. Please grant permission in your browser settings.
+                            </AlertDescription>
+                        </Alert>
+                    </div>
+                )}
+                {capturedImage && <img src={capturedImage} alt="Captured worker face" className="w-full h-full object-cover" />}
+                <canvas ref={canvasRef} className="hidden" />
+              </div>
+              <div className="flex justify-center">
+                {capturedImage ? (
+                  <Button variant="secondary" onClick={() => setCapturedImage(null)}>
+                    <Camera className="mr-2 h-4 w-4" />
+                    Retake Photo
+                  </Button>
+                ) : (
+                  <Button onClick={handleCapture} disabled={!hasCameraPermission}>
+                    <Camera className="mr-2 h-4 w-4" />
+                    Capture Photo
+                  </Button>
+                )}
+              </div>
+            </div>
+
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
@@ -142,7 +210,10 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
                   )}
                 />
                 <DialogFooter>
-                  <Button type="submit">Register Worker</Button>
+                  <Button type="submit" disabled={!capturedImage}>
+                    <Check className="mr-2 h-4 w-4"/>
+                    Register Worker
+                  </Button>
                 </DialogFooter>
               </form>
             </Form>
@@ -162,7 +233,7 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
                     <p className="text-sm font-medium leading-none">{worker.name}</p>
                     <p className="text-sm text-muted-foreground">{worker.email}</p>
                 </div>
-                <div className="ml-auto font-medium text-xs text-muted-foreground">ID: {worker.id}</div>
+                <div className="ml-auto font-medium text-xs text-muted-foreground">ID: {worker.workerId}</div>
                 </div>
             ))}
             </div>

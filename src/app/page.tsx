@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Alert, Attendance, Worker } from "@/lib/types"
-import { getAlerts, getAttendance, getWorkers } from "@/lib/data"
+import { collection, addDoc, query, orderBy, where, serverTimestamp } from "firebase/firestore"
+import { useFirestore, useCollection } from "@/firebase"
+import { Alert, Attendance, Worker, WorkerFormData } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
 import { StatsCards } from "@/components/stats-cards"
 import { LiveFeedCard } from "@/components/live-feed-card"
@@ -10,59 +11,114 @@ import { ViolationsChartCard } from "@/components/violations-chart-card"
 import { AlertsCard } from "@/components/alerts-card"
 import { AttendanceCard } from "@/components/attendance-card"
 import { WorkersCard } from "@/components/workers-card"
+import { useToast } from "@/hooks/use-toast"
+import { format } from "date-fns"
+import { sendAlertNotification } from "@/ai/flows/send-alert-notification"
 
 export default function DashboardPage() {
-  const [workers, setWorkers] = React.useState<Worker[]>([])
-  const [attendance, setAttendance] = React.useState<Attendance[]>([])
-  const [alerts, setAlerts] = React.useState<Alert[]>([])
-  const [isClient, setIsClient] = React.useState(false)
+  const firestore = useFirestore()
+  const { toast } = useToast()
 
-  React.useEffect(() => {
-    setIsClient(true)
-    setWorkers(getWorkers())
-    setAttendance(getAttendance())
-    setAlerts(getAlerts())
-  }, [])
-  
-  const handleAddWorker = (newWorker: Worker) => {
-    setWorkers(prev => [newWorker, ...prev])
-  }
-  
-  const handleAddAttendance = (newAttendance: Attendance) => {
-    // Prevent duplicate attendance for the same worker on the same day
-    const alreadyAttended = attendance.some(
-      att => att.workerId === newAttendance.workerId && att.date === newAttendance.date
-    )
-    if (!alreadyAttended) {
-      setAttendance(prev => [newAttendance, ...prev])
+  const workersRef = React.useMemo(() => firestore ? collection(firestore, 'workers') : null, [firestore]);
+  const { data: workers } = useCollection<Worker>(workersRef || undefined);
+
+  const attendanceRef = React.useMemo(() => {
+    if (!firestore) return null;
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    return query(
+      collection(firestore, 'attendance'),
+      where('date', '==', todayStr),
+      orderBy('time', 'desc')
+    );
+  }, [firestore]);
+  const { data: attendance } = useCollection<Attendance>(attendanceRef || undefined);
+
+  const alertsRef = React.useMemo(() => {
+    if (!firestore) return null;
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    return query(
+      collection(firestore, 'alerts'),
+      where('timestamp', '>=', twentyFourHoursAgo),
+      orderBy('timestamp', 'desc')
+    );
+  }, [firestore]);
+  const { data: alerts } = useCollection<Alert>(alertsRef || undefined);
+
+  const workersData = workers || [];
+  const attendanceData = attendance || [];
+  const alertsData = alerts || [];
+
+  const handleAddWorker = async (workerData: WorkerFormData) => {
+    if (!firestore) return;
+
+    try {
+      const workerId = `W${((workers?.length || 0) + 1).toString().padStart(3, '0')}`;
+      const newWorker: Omit<Worker, 'id'> = {
+        ...workerData,
+        workerId: workerId,
+        faceImageUrl: `https://picsum.photos/seed/${workerId}/100/100`,
+      }
+      await addDoc(collection(firestore, 'workers'), newWorker);
+      toast({
+        title: "Worker Registered",
+        description: `${workerData.name} has been added to the system.`,
+      })
+    } catch (e) {
+      console.error("Error adding worker: ", e);
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: "Could not save worker details.",
+      })
     }
   }
 
-  const handleAddAlert = (newAlert: Alert) => {
-    setAlerts(prev => [newAlert, ...prev])
+  const handleAddAttendance = async (newAttendance: Omit<Attendance, "id">) => {
+    if (!firestore) return;
+     // Prevent duplicate attendance for the same worker on the same day
+    const alreadyAttended = attendanceData.some(
+      att => att.workerId === newAttendance.workerId && att.date === newAttendance.date
+    )
+    if (!alreadyAttended) {
+      await addDoc(collection(firestore, 'attendance'), newAttendance);
+    }
+  }
+
+  const handleAddAlert = async (newAlertData: Omit<Alert, "id" | "timestamp">) => {
+    if (!firestore) return;
+    
+    const newAlert = {
+      ...newAlertData,
+      timestamp: serverTimestamp()
+    }
+    
+    await addDoc(collection(firestore, 'alerts'), newAlert);
+
+    // Send notification via AI flow
+    sendAlertNotification({ alert: newAlertData });
   }
 
   return (
     <DashboardLayout>
       <main className="flex-1 space-y-4 p-4 pt-6 md:p-8">
         <StatsCards
-          totalWorkers={workers.length}
-          presentWorkers={attendance.length}
-          totalViolations={alerts.length}
+          totalWorkers={workersData.length}
+          presentWorkers={attendanceData.length}
+          totalViolations={alertsData.length}
         />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
           <div className="lg:col-span-2 space-y-4">
             <LiveFeedCard
-              workers={workers}
+              workers={workersData}
               onAddAlert={handleAddAlert}
               onAddAttendance={handleAddAttendance}
             />
-            {isClient && <ViolationsChartCard alerts={alerts} />}
+            <ViolationsChartCard alerts={alertsData} />
           </div>
           <div className="space-y-4 lg:col-span-1">
-            <AlertsCard alerts={alerts} />
-            <AttendanceCard attendance={attendance} workers={workers} />
-            <WorkersCard workers={workers} onAddWorker={handleAddWorker} />
+            <AlertsCard alerts={alertsData} />
+            <AttendanceCard attendance={attendanceData} workers={workersData} />
+            <WorkersCard workers={workersData} onAddWorker={handleAddWorker} />
           </div>
         </div>
       </main>

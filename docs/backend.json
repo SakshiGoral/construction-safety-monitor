@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "Worker": {
+      "title": "Worker",
+      "description": "A construction site worker.",
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "address": {
+          "type": "string"
+        },
+        "faceImageUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "workerId",
+        "name",
+        "email",
+        "faceImageUrl"
+      ]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "An attendance record for a worker.",
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "time": {
+          "type": "string",
+          "format": "time"
+        }
+      },
+      "required": [
+        "workerId",
+        "name",
+        "date",
+        "time"
+      ]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "A safety alert.",
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string"
+        },
+        "workerName": {
+          "type": "string"
+        },
+        "violationType": {
+          "type": "string",
+          "enum": [
+            "No Helmet",
+            "No Jacket",
+            "Unsafe Zone"
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workerId",
+        "workerName",
+        "violationType",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "/workers/{workerId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Worker"
+      },
+      "description": "Stores worker profiles."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Attendance"
+      },
+      "description": "Stores daily attendance records."
+    },
+    "/alerts/{alertId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Alert"
+      },
+      "description": "Stores safety violation alerts."
+    }
+  }
+}
