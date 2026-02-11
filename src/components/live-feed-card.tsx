@@ -18,6 +18,7 @@ type LiveFeedCardProps = {
 const VIOLATION_COOLDOWN_MS = 10000; // 10 seconds
 
 export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedCardProps) {
+  const [personInFrame, setPersonInFrame] = React.useState(false);
   const [detectedWorker, setDetectedWorker] = React.useState<Worker | null>(null)
   const [ppeStatus, setPpeStatus] = React.useState<{ helmet: boolean; jacket: boolean }>({ helmet: true, jacket: true })
   const [inUnsafeZone, setInUnsafeZone] = React.useState(false)
@@ -30,7 +31,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
 
   const triggerAlert = React.useCallback((worker: Worker | null, violationType: AlertType['violationType']) => {
     const workerId = worker?.workerId || 'N/A';
-    const workerName = worker?.name || 'Unknown';
+    const workerName = worker?.name || 'Unknown Person';
     
     const key = `${workerId}-${violationType}`
     const now = Date.now()
@@ -81,47 +82,57 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
     if (!hasCameraPermission) return
 
     const simulationInterval = setInterval(() => {
+      const isPersonVisible = Math.random() < 0.8; // 80% chance a person is in the frame
+      setPersonInFrame(isPersonVisible);
+      
       let currentWorker: Worker | null = null;
       
-      // Worker detection logic
-      if (workers.length > 0 && Math.random() < 0.7) { // 70% chance to detect a known worker
-        currentWorker = workers[Math.floor(Math.random() * workers.length)];
-        setDetectedWorker(currentWorker);
-        
-        onAddAttendance({
-          workerId: currentWorker.workerId,
-          name: currentWorker.name,
-          date: format(new Date(), "yyyy-MM-dd"),
-          time: format(new Date(), "HH:mm"),
-        });
-      } else {
-        setDetectedWorker(null);
-        setInUnsafeZone(false);
-      }
+      if (isPersonVisible) {
+        // If a person is visible, check if they are a known worker (50% chance if workers exist)
+        if (workers.length > 0 && Math.random() < 0.5) {
+            currentWorker = workers[Math.floor(Math.random() * workers.length)];
+            setDetectedWorker(currentWorker);
+            
+            // Log attendance for the known worker
+            onAddAttendance({
+                workerId: currentWorker.workerId,
+                name: currentWorker.name,
+                date: format(new Date(), "yyyy-MM-dd"),
+                time: format(new Date(), "HH:mm"),
+            });
+        } else {
+            setDetectedWorker(null);
+        }
 
-      // PPE and Unsafe Zone simulations (only if a worker is detected)
-      if (currentWorker) {
-        // Simulate PPE status (65% chance of being compliant)
-        const helmetOk = Math.random() < 0.65;
-        const jacketOk = Math.random() < 0.65;
+        // --- Run detections for the visible person ---
+
+        // 1. PPE detection
+        const helmetOk = Math.random() > 0.3; // 70% chance of wearing helmet
+        const jacketOk = Math.random() > 0.3; // 70% chance of wearing jacket
         setPpeStatus({ helmet: helmetOk, jacket: jacketOk });
         if (!helmetOk) triggerAlert(currentWorker, 'No Helmet');
         if (!jacketOk) triggerAlert(currentWorker, 'No Jacket');
 
-        // Simulate unsafe zone (25% chance)
-        const inZone = Math.random() < 0.25;
+        // 2. Unsafe Zone detection
+        const inZone = Math.random() < 0.25; // 25% chance of being in an unsafe zone
         setInUnsafeZone(inZone);
         if (inZone) triggerAlert(currentWorker, 'Unsafe Zone');
+        
+      } else {
+        // No person in frame, reset states
+        setDetectedWorker(null);
+        setPpeStatus({ helmet: true, jacket: true });
+        setInUnsafeZone(false);
       }
       
-      // Simulate falling object (15% chance, independent of worker detection)
-      if (Math.random() < 0.15) {
+      // 3. Falling Object detection (independent of person)
+      if (Math.random() < 0.15) { // 15% chance of a falling object
         setFallingObject(true);
         triggerAlert(null, 'Object Falling');
         setTimeout(() => setFallingObject(false), 2000); // Animation duration
       }
 
-    }, 4000); // Run simulation every 4 seconds
+    }, 3500); // Run simulation every 3.5 seconds
 
     return () => clearInterval(simulationInterval)
   }, [hasCameraPermission, workers, onAddAttendance, triggerAlert])
@@ -132,12 +143,12 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
         <CardTitle className="flex items-center gap-2">
           <Video className="h-5 w-5" /> Live Camera Feed
         </CardTitle>
-        <Badge variant={detectedWorker ? "default" : "secondary"}>
+        <Badge variant={personInFrame ? "default" : "secondary"}>
             <span className="relative flex h-2 w-2 mr-2">
-                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${detectedWorker ? "bg-green-400" : "bg-gray-400" } opacity-75`}></span>
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${detectedWorker ? "bg-green-500" : "bg-gray-500"}`}></span>
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${personInFrame ? "bg-green-400" : "bg-gray-400" } opacity-75`}></span>
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${personInFrame ? "bg-green-500" : "bg-gray-500"}`}></span>
             </span>
-            {detectedWorker ? "Active" : "Idle"}
+            {personInFrame ? "Active" : "Idle"}
         </Badge>
       </CardHeader>
       <CardContent>
@@ -156,7 +167,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
             </div>
            )}
 
-          {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-red-500/70 bg-red-500/20 flex items-center justify-center">
+          {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-red-500/70 bg-red-500/20 flex items-center justify-center animate-pulse">
             <p className="text-white font-bold bg-red-500/50 px-2 py-1 rounded">UNSAFE ZONE</p>
           </div>}
 
@@ -166,19 +177,26 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
             </div>
           )}
 
-          {detectedWorker && (
+          {personInFrame && (
             <div className="absolute bottom-4 left-4 rounded-lg bg-background/80 p-4 backdrop-blur-sm shadow-lg animate-in fade-in-50">
-              <h3 className="font-bold text-lg text-foreground">{detectedWorker.name}</h3>
-              <p className="text-sm text-muted-foreground">ID: {detectedWorker.workerId}</p>
+              {detectedWorker ? (
+                <>
+                  <h3 className="font-bold text-lg text-foreground">{detectedWorker.name}</h3>
+                  <p className="text-sm text-muted-foreground">ID: {detectedWorker.workerId}</p>
+                </>
+              ) : (
+                 <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
+              )}
+
               <div className="mt-2 space-y-1 text-sm">
                 <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
                 <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
               </div>
             </div>
           )}
-           {!detectedWorker && hasCameraPermission && (
+           {!personInFrame && hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center">
-                <p className="text-white font-medium bg-black/30 px-3 py-1 rounded-full">Scanning for workers...</p>
+                <p className="text-white font-medium bg-black/30 px-3 py-1 rounded-full">Scanning for activity...</p>
             </div>
            )}
         </div>
