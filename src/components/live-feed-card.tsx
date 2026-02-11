@@ -15,7 +15,7 @@ type LiveFeedCardProps = {
   onAddAttendance: (attendance: Omit<Attendance, 'id'>) => void
 }
 
-const VIOLATION_COOLDOWN = 10000 // 10 seconds for demo
+const VIOLATION_COOLDOWN_MS = 10000; // 10 seconds
 
 export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedCardProps) {
   const [detectedWorker, setDetectedWorker] = React.useState<Worker | null>(null)
@@ -36,7 +36,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
     const now = Date.now()
     const lastAlertTime = lastAlertTimes.current[key] || 0
 
-    if (now - lastAlertTime > VIOLATION_COOLDOWN) {
+    if (now - lastAlertTime > VIOLATION_COOLDOWN_MS) {
       lastAlertTimes.current[key] = now
       onAddAlert({
         workerId: workerId,
@@ -78,49 +78,53 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
   }, [toast]);
 
   React.useEffect(() => {
-    if (workers.length === 0 || !hasCameraPermission) return
+    if (!hasCameraPermission) return
 
     const simulationInterval = setInterval(() => {
-      // 80% chance to detect a random worker
-      if (Math.random() < 0.8) {
-        const randomWorker = workers[Math.floor(Math.random() * workers.length)]
-        setDetectedWorker(randomWorker)
+      let currentWorker: Worker | null = null;
+      
+      // Worker detection logic
+      if (workers.length > 0 && Math.random() < 0.7) { // 70% chance to detect a known worker
+        currentWorker = workers[Math.floor(Math.random() * workers.length)];
+        setDetectedWorker(currentWorker);
         
         onAddAttendance({
-          workerId: randomWorker.workerId,
-          name: randomWorker.name,
+          workerId: currentWorker.workerId,
+          name: currentWorker.name,
           date: format(new Date(), "yyyy-MM-dd"),
           time: format(new Date(), "HH:mm"),
         });
-
-        // Simulate PPE status (75% chance of being compliant)
-        const helmetOk = Math.random() < 0.75
-        const jacketOk = Math.random() < 0.75
-        setPpeStatus({ helmet: helmetOk, jacket: jacketOk })
-        if (!helmetOk) triggerAlert(randomWorker, 'No Helmet')
-        if (!jacketOk) triggerAlert(randomWorker, 'No Jacket')
-
-        // Simulate unsafe zone (15% chance)
-        const inZone = Math.random() < 0.15
-        setInUnsafeZone(inZone)
-        if (inZone) triggerAlert(randomWorker, 'Unsafe Zone')
-
       } else {
-        setDetectedWorker(null)
-        setInUnsafeZone(false)
+        setDetectedWorker(null);
+        setInUnsafeZone(false);
+      }
+
+      // PPE and Unsafe Zone simulations (only if a worker is detected)
+      if (currentWorker) {
+        // Simulate PPE status (65% chance of being compliant)
+        const helmetOk = Math.random() < 0.65;
+        const jacketOk = Math.random() < 0.65;
+        setPpeStatus({ helmet: helmetOk, jacket: jacketOk });
+        if (!helmetOk) triggerAlert(currentWorker, 'No Helmet');
+        if (!jacketOk) triggerAlert(currentWorker, 'No Jacket');
+
+        // Simulate unsafe zone (25% chance)
+        const inZone = Math.random() < 0.25;
+        setInUnsafeZone(inZone);
+        if (inZone) triggerAlert(currentWorker, 'Unsafe Zone');
       }
       
-      // Simulate falling object (5% chance, independent of worker detection)
-      if (Math.random() < 0.05) {
+      // Simulate falling object (15% chance, independent of worker detection)
+      if (Math.random() < 0.15) {
         setFallingObject(true);
         triggerAlert(null, 'Object Falling');
         setTimeout(() => setFallingObject(false), 2000); // Animation duration
       }
 
-    }, 5000) // Run simulation every 5 seconds
+    }, 4000); // Run simulation every 4 seconds
 
     return () => clearInterval(simulationInterval)
-  }, [workers, onAddAttendance, triggerAlert, hasCameraPermission])
+  }, [hasCameraPermission, workers, onAddAttendance, triggerAlert])
 
   return (
     <Card>
