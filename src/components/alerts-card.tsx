@@ -1,9 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { AlertTriangle, Clock } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import { AlertTriangle, Clock, Download } from "lucide-react"
+import { format, formatDistanceToNow } from "date-fns"
 import type { Alert } from "@/lib/types"
 import { ScrollArea } from "./ui/scroll-area"
 import { Badge } from "./ui/badge"
+import { Button } from "./ui/button"
+import { useToast } from "@/hooks/use-toast"
 
 type AlertsCardProps = {
   alerts: Alert[]
@@ -20,13 +22,58 @@ const getViolationColor = (type: Alert['violationType']) => {
 }
 
 export function AlertsCard({ alerts }: AlertsCardProps) {
+  const { toast } = useToast()
+
+  const handleExport = () => {
+    if (!alerts || alerts.length === 0) {
+      toast({
+        title: "No Data to Export",
+        description: "There are no alerts to export.",
+      })
+      return
+    }
+
+    const headers = ['Timestamp', 'Worker Name', 'Worker ID', 'Violation Type', 'Zone'];
+    
+    const csvRows = [
+      headers.join(','),
+      ...alerts.map(alert => {
+        const timestamp = alert.timestamp?.toDate 
+          ? alert.timestamp.toDate().toISOString() 
+          : new Date(alert.timestamp || Date.now()).toISOString();
+        
+        // Escape commas in data
+        const workerName = `"${alert.workerName}"`; 
+        const violationType = `"${alert.violationType}"`;
+        const zone = `"${alert.zone}"`;
+
+        return [timestamp, workerName, alert.workerId, violationType, zone].join(',');
+      })
+    ];
+
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    const formattedDate = format(new Date(), 'yyyy-MM-dd');
+    link.setAttribute('download', `safety-alerts-${formattedDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div className="flex items-center gap-2">
           <AlertTriangle className="h-5 w-5 text-destructive" />
-          Safety Alerts
-        </CardTitle>
+          <CardTitle>Safety Alerts</CardTitle>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleExport}>
+          <Download className="mr-2 h-4 w-4" />
+          Export
+        </Button>
       </CardHeader>
       <CardContent>
         <ScrollArea className="h-[240px] pr-4">
@@ -52,7 +99,7 @@ export function AlertsCard({ alerts }: AlertsCardProps) {
                   </Badge>
                   <p className="flex items-center text-xs text-muted-foreground">
                     <Clock className="mr-1.5 h-3 w-3" />
-                    {formatDistanceToNow(new Date(alert.timestamp), { addSuffix: true })} in {alert.zone}
+                    {formatDistanceToNow(new Date(alert.timestamp?.toDate ? alert.timestamp.toDate() : alert.timestamp), { addSuffix: true })} in {alert.zone}
                   </p>
                 </div>
               </div>

@@ -15,6 +15,7 @@ import { z } from "zod"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "./ui/form"
 import { Textarea } from "./ui/textarea"
 import { Alert, AlertTitle, AlertDescription } from "./ui/alert"
+import { useToast } from "@/hooks/use-toast"
 
 type WorkersCardProps = {
   workers: Worker[]
@@ -34,6 +35,7 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
   const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const { toast } = useToast()
 
   const form = useForm<WorkerFormData>({
     resolver: zodResolver(workerSchema),
@@ -58,6 +60,11 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
         } catch (error) {
           console.error('Error accessing camera:', error);
           setHasCameraPermission(false);
+          toast({
+            variant: "destructive",
+            title: "Camera Access Denied",
+            description: "Please enable camera permissions in your browser settings to register a worker.",
+          });
         }
       }
     };
@@ -73,7 +80,7 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
         setHasCameraPermission(undefined);
       }
     }
-  }, [open]);
+  }, [open, toast]);
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -126,7 +133,9 @@ export function WorkersCard({ workers, onAddWorker }: WorkersCardProps) {
             <div className="space-y-4">
               <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
                 {hasCameraPermission === undefined && <div className="flex items-center justify-center h-full text-muted-foreground">Loading camera...</div>}
-                {hasCameraPermission && !capturedImage && <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />}
+                
+                <video ref={videoRef} className={`w-full h-full object-cover ${capturedImage || hasCameraPermission === false || hasCameraPermission === undefined ? 'hidden' : ''}`} autoPlay muted playsInline />
+
                 {hasCameraPermission === false && (
                     <div className="absolute inset-0 flex items-center justify-center p-4">
                         <Alert variant="destructive">

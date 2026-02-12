@@ -49,9 +49,10 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
   }, [onAddAlert])
 
   React.useEffect(() => {
+    let stream: MediaStream | null = null;
     const getCameraPermission = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
 
         if (videoRef.current) {
@@ -71,8 +72,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
     getCameraPermission();
     
     return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
+      if (stream) {
         stream.getTracks().forEach(track => track.stop());
       }
     }
@@ -159,6 +159,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
           {hasCameraPermission === false && (
             <div className="absolute inset-0 flex items-center justify-center bg-background">
                 <Alert variant="destructive" className="max-w-md">
+                    <TriangleAlert className="h-4 w-4" />
                     <AlertTitle>Camera Access Required</AlertTitle>
                     <AlertDescription>
                         Please allow camera access in your browser to use this feature. Refresh the page after granting permission.
