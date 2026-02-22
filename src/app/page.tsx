@@ -4,7 +4,6 @@ import * as React from "react"
 import { collection, addDoc, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
 import { Alert } from "@/lib/types"
-import DashboardLayout from "@/components/dashboard-layout"
 import { LiveFeedCard } from "@/components/live-feed-card"
 import { errorEmitter } from "@/firebase/error-emitter"
 import { FirestorePermissionError } from "@/firebase/errors"
@@ -33,10 +32,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <DashboardLayout>
-      <main className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-        <LiveFeedCard onAddAlert={handleAddAlert} />
-      </main>
-    </DashboardLayout>
+    <main className="h-screen w-screen overflow-hidden">
+      <LiveFeedCard onAddAlert={handleAddAlert} />
+    </main>
   )
 }

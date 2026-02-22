@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Alert as AlertType } from "@/lib/types"
 import { Video, TriangleAlert } from "lucide-react"
@@ -115,62 +114,59 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
   }, [hasCameraPermission, triggerAlert])
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2">
-          <Video className="h-5 w-5" /> Live Camera Feed
-        </CardTitle>
+    <div className="relative h-full w-full overflow-hidden bg-black">
+      <video ref={videoRef} className="h-full w-full object-cover" autoPlay muted playsInline />
+      <div className="absolute inset-0 bg-black/20" />
+      
+      <div className="absolute top-4 left-4 flex items-center gap-4">
+        <h1 className="flex items-center gap-2 text-xl font-bold text-white bg-black/30 px-3 py-1.5 rounded-full">
+            <Video className="h-5 w-5" /> Live Camera Feed
+        </h1>
         <Badge variant={personInFrame ? "default" : "secondary"}>
-            <span className="relative flex h-2 w-2 mr-2">
+            <span className="relative mr-2 flex h-2 w-2">
                 <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${personInFrame ? "bg-green-400" : "bg-gray-400" } opacity-75`}></span>
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${personInFrame ? "bg-green-500" : "bg-gray-500"}`}></span>
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${personInFrame ? "bg-green-500" : "bg-gray-500"}`}></span>
             </span>
             {personInFrame ? "Active" : "Idle"}
         </Badge>
-      </CardHeader>
-      <CardContent>
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black">
-          <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-          <div className="absolute inset-0 bg-black/20" />
-          
-          {hasCameraPermission === false && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background">
-                <Alert variant="destructive" className="max-w-md">
-                    <TriangleAlert className="h-4 w-4" />
-                    <AlertTitle>Camera Access Required</AlertTitle>
-                    <AlertDescription>
-                        Please allow camera access in your browser to use this feature. Refresh the page after granting permission.
-                    </AlertDescription>
-                </Alert>
-            </div>
-           )}
+      </div>
 
-          {inUnsafeZone && <div className="absolute top-1/4 left-1/2 w-1/3 h-1/2 border-4 border-dashed border-red-500/70 bg-red-500/20 flex items-center justify-center animate-pulse">
-            <p className="text-white font-bold bg-red-500/50 px-2 py-1 rounded">UNSAFE ZONE</p>
-          </div>}
-
-          {fallingObject && (
-            <div className="absolute top-0 left-1/4 animate-bounce">
-              <TriangleAlert className="h-16 w-16 text-yellow-400" fill="rgba(250, 204, 21, 0.5)" />
-            </div>
-          )}
-
-          {personInFrame && (
-            <div className="absolute bottom-4 left-4 rounded-lg bg-background/80 p-4 backdrop-blur-sm shadow-lg animate-in fade-in-50">
-               <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
-              <div className="mt-2 space-y-1 text-sm">
-                <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
-                <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
-              </div>
-            </div>
-          )}
-           {!personInFrame && hasCameraPermission && (
-            <div className="absolute inset-0 flex items-center justify-center">
-                <p className="text-white font-medium bg-black/30 px-3 py-1 rounded-full">Scanning for activity...</p>
-            </div>
-           )}
+      {hasCameraPermission === false && (
+        <div className="absolute inset-0 flex items-center justify-center bg-background">
+            <Alert variant="destructive" className="max-w-md">
+                <TriangleAlert className="h-4 w-4" />
+                <AlertTitle>Camera Access Required</AlertTitle>
+                <AlertDescription>
+                    Please allow camera access in your browser to use this feature. Refresh the page after granting permission.
+                </AlertDescription>
+            </Alert>
         </div>
-      </CardContent>
-    </Card>
+       )}
+
+      {inUnsafeZone && <div className="absolute top-1/4 left-1/2 flex w-1/3 h-1/2 animate-pulse items-center justify-center border-4 border-dashed border-red-500/70 bg-red-500/20">
+        <p className="rounded bg-red-500/50 px-2 py-1 font-bold text-white">UNSAFE ZONE</p>
+      </div>}
+
+      {fallingObject && (
+        <div className="absolute top-0 left-1/4 animate-bounce">
+          <TriangleAlert className="h-16 w-16 text-yellow-400" fill="rgba(250, 204, 21, 0.5)" />
+        </div>
+      )}
+
+      {personInFrame && (
+        <div className="absolute bottom-4 left-4 animate-in fade-in-50 rounded-lg bg-background/80 p-4 shadow-lg backdrop-blur-sm">
+           <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
+          <div className="mt-2 space-y-1 text-sm">
+            <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
+            <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
+          </div>
+        </div>
+      )}
+       {!personInFrame && hasCameraPermission && (
+        <div className="absolute inset-0 flex items-center justify-center">
+            <p className="rounded-full bg-black/30 px-3 py-1 font-medium text-white">Scanning for activity...</p>
+        </div>
+       )}
+    </div>
   )
 }
