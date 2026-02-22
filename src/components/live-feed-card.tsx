@@ -11,7 +11,7 @@ type LiveFeedCardProps = {
   onAddAlert: (alert: Omit<AlertType, 'id' | 'timestamp'>) => void
 }
 
-const VIOLATION_COOLDOWN_MS = 10000; // 10 seconds
+const VIOLATION_COOLDOWN_MS = 5000; // 5 seconds
 
 export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
   const [personInFrame, setPersonInFrame] = React.useState(false);
@@ -20,9 +20,36 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
   const [fallingObject, setFallingObject] = React.useState(false);
   const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | undefined>(undefined);
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const audioContextRef = React.useRef<AudioContext | null>(null);
   const { toast } = useToast();
 
   const lastAlertTimes = React.useRef<Record<string, number>>({})
+
+  const playAlertSound = React.useCallback(() => {
+    const audioContext = audioContextRef.current;
+    if (!audioContext) {
+      console.warn("AudioContext not ready or not supported.");
+      return;
+    }
+
+    // Resume context if it's suspended (required by modern browsers)
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(880, audioContext.currentTime); // A high-pitched beep (A5 note)
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime); // Adjust volume to not be too loud
+
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.2); // Beep for 0.2 seconds
+  }, []);
 
   const triggerAlert = React.useCallback((workerName: string | null, violationType: AlertType['violationType']) => {
     const workerId = 'N/A';
@@ -40,8 +67,9 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
         violationType,
         zone: violationType === 'Unsafe Zone' ? 'Zone C (Restricted)' : 'Zone A',
       })
+      playAlertSound();
     }
-  }, [onAddAlert])
+  }, [onAddAlert, playAlertSound])
 
   React.useEffect(() => {
     let stream: MediaStream | null = null;
@@ -49,6 +77,11 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
+        
+        // Initialize AudioContext after user interaction (granting permission)
+        if (!audioContextRef.current) {
+          audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+        }
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -69,6 +102,9 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
     return () => {
       if (stream) {
         stream.getTracks().forEach(track => track.stop());
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close();
       }
     }
   }, [toast]);
