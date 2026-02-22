@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { collection, addDoc, query, orderBy, where, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
-import { useAuth, useFirestore, useCollection, useUser } from "@/firebase"
-import { signInAnonymously } from "firebase/auth"
+import { collection, addDoc, query, orderBy, serverTimestamp, DocumentData, CollectionReference, where } from "firebase/firestore"
+import { useFirestore, useCollection } from "@/firebase"
 import { Alert } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
 import { LiveFeedCard } from "@/components/live-feed-card"
@@ -12,17 +11,7 @@ import { errorEmitter } from "@/firebase/error-emitter"
 import { FirestorePermissionError } from "@/firebase/errors"
 
 export default function DashboardPage() {
-  const auth = useAuth();
-  const { user, loading: userLoading } = useUser();
   const firestore = useFirestore()
-
-  React.useEffect(() => {
-    if (!userLoading && !user && auth) {
-      signInAnonymously(auth).catch((error) => {
-        console.error("Anonymous sign-in failed:", error);
-      });
-    }
-  }, [user, userLoading, auth]);
 
   const alertsRef = React.useMemo(() => {
     if (!firestore) return null;
@@ -33,7 +22,8 @@ export default function DashboardPage() {
       orderBy('timestamp', 'desc')
     );
   }, [firestore]);
-  const { data: alerts } = useCollection<Alert>(alertsRef);
+
+  const { data: alerts, loading: alertsLoading } = useCollection<Alert>(alertsRef);
 
   const alertsData = alerts || [];
 
@@ -57,7 +47,7 @@ export default function DashboardPage() {
      });
   }
 
-  if (userLoading) {
+  if (alertsLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <p>Loading...</p>

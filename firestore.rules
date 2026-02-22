@@ -9,14 +9,6 @@ service cloud.firestore {
 
     // Allow public access for the demo.
     // In a production app, you should secure these rules.
-    match /workers/{workerId} {
-      allow read, write: if true;
-    }
-
-    match /attendance/{attendanceId} {
-      allow read, write: if true;
-    }
-
     match /alerts/{alertId} {
       allow read, write: if true;
     }
