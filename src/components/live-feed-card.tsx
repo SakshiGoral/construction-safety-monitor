@@ -13,10 +13,15 @@ type LiveFeedCardProps = {
 
 const VIOLATION_COOLDOWN_MS = 5000; // 5 seconds
 
+type DetectedPerson = {
+  id: string;
+  ppeStatus: { helmet: boolean; jacket: boolean };
+  position: { top: string; left: string; width: string; height: string };
+  inUnsafeZone: boolean;
+};
+
 export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
-  const [personInFrame, setPersonInFrame] = React.useState(false);
-  const [ppeStatus, setPpeStatus] = React.useState<{ helmet: boolean; jacket: boolean }>({ helmet: true, jacket: true })
-  const [inUnsafeZone, setInUnsafeZone] = React.useState(false)
+  const [detectedPeople, setDetectedPeople] = React.useState<DetectedPerson[]>([]);
   const [fallingObject, setFallingObject] = React.useState(false);
   const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | undefined>(undefined);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -53,9 +58,9 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
 
   const triggerAlert = React.useCallback((workerName: string | null, violationType: AlertType['violationType']) => {
     const workerId = 'N/A';
-    const name = workerName || 'Unknown Person';
+    const name = workerName || 'Unknown';
     
-    const key = `${workerId}-${violationType}`
+    const key = `${name}-${violationType}`
     const now = Date.now()
     const lastAlertTime = lastAlertTimes.current[key] || 0
 
@@ -78,7 +83,6 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
         
-        // Initialize AudioContext after user interaction (granting permission)
         if (!audioContextRef.current) {
           audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
         }
@@ -113,41 +117,57 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
     if (!hasCameraPermission) return
 
     const simulationInterval = setInterval(() => {
-      const isPersonVisible = Math.random() < 0.8; // 80% chance a person is in the frame
-      setPersonInFrame(isPersonVisible);
-      
-      if (isPersonVisible) {
-        // --- Run detections for the visible person ---
+      const people: DetectedPerson[] = [];
+      const numPeople = 1 + Math.floor(Math.random() * 2); // 1 or 2 people
 
-        // 1. PPE detection
-        const helmetOk = Math.random() > 0.3; // 70% chance of wearing helmet
-        const jacketOk = Math.random() > 0.3; // 70% chance of wearing jacket
-        setPpeStatus({ helmet: helmetOk, jacket: jacketOk });
-        if (!helmetOk) triggerAlert('Person', 'No Helmet');
-        if (!jacketOk) triggerAlert('Person', 'No Jacket');
-
-        // 2. Unsafe Zone detection
-        const inZone = Math.random() < 0.25; // 25% chance of being in an unsafe zone
-        setInUnsafeZone(inZone);
-        if (inZone) triggerAlert('Person', 'Unsafe Zone');
-        
-      } else {
-        // No person in frame, reset states
-        setPpeStatus({ helmet: true, jacket: true });
-        setInUnsafeZone(false);
+      // Person on the left
+      if (numPeople >= 1) {
+          const helmetOk = Math.random() > 0.3;
+          const jacketOk = Math.random() > 0.3;
+          const person: DetectedPerson = {
+              id: 'person-1',
+              ppeStatus: { helmet: helmetOk, jacket: jacketOk },
+              position: { top: '15%', left: '15%', width: '30%', height: '70%' },
+              inUnsafeZone: false,
+          };
+          people.push(person);
+          if (!helmetOk) triggerAlert('Person 1', 'No Helmet');
+          if (!jacketOk) triggerAlert('Person 1', 'No Jacket');
       }
-      
-      // 3. Falling Object detection (independent of person)
-      if (Math.random() < 0.15) { // 15% chance of a falling object
+
+      // Person on the right
+      if (numPeople >= 2) {
+          const helmetOk = Math.random() > 0.3;
+          const jacketOk = Math.random() > 0.3;
+          const inZone = Math.random() < 0.5;
+          const person: DetectedPerson = {
+              id: 'person-2',
+              ppeStatus: { helmet: helmetOk, jacket: jacketOk },
+              position: { top: '20%', left: '50%', width: '35%', height: '75%' },
+              inUnsafeZone: inZone,
+          };
+          people.push(person);
+
+          if (!helmetOk) triggerAlert('Person 2', 'No Helmet');
+          if (!jacketOk) triggerAlert('Person 2', 'No Jacket');
+          if (inZone) triggerAlert('Person 2', 'Unsafe Zone');
+      }
+
+      setDetectedPeople(people);
+
+      // Falling object detection
+      if (Math.random() < 0.15) {
         setFallingObject(true);
         triggerAlert(null, 'Object Falling');
-        setTimeout(() => setFallingObject(false), 2000); // Animation duration
+        setTimeout(() => setFallingObject(false), 2000);
       }
 
     }, 3500); // Run simulation every 3.5 seconds
 
     return () => clearInterval(simulationInterval)
   }, [hasCameraPermission, triggerAlert])
+
+  const personInFrame = detectedPeople.length > 0;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
@@ -179,26 +199,38 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
         </div>
        )}
 
-      {inUnsafeZone && <div className="absolute top-1/4 left-1/2 flex w-1/3 h-1/2 animate-pulse items-center justify-center border-4 border-dashed border-red-500/70 bg-red-500/20">
-        <p className="rounded bg-red-500/50 px-2 py-1 font-bold text-white">UNSAFE ZONE</p>
-      </div>}
-
       {fallingObject && (
         <div className="absolute top-0 left-1/4 animate-bounce">
           <TriangleAlert className="h-16 w-16 text-yellow-400" fill="rgba(250, 204, 21, 0.5)" />
         </div>
       )}
 
-      {personInFrame && (
-        <div className="absolute bottom-4 left-4 animate-in fade-in-50 rounded-lg bg-background/80 p-4 shadow-lg backdrop-blur-sm">
-           <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
-          <div className="mt-2 space-y-1 text-sm">
-            <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
-            <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
+      {detectedPeople.map((person) => (
+        <div
+          key={person.id}
+          className="absolute"
+          style={{
+            ...person.position,
+            boxShadow: '0 0 0 3px rgba(255, 255, 255, 0.4)',
+            borderRadius: '0.5rem',
+          }}
+        >
+          {person.inUnsafeZone && (
+            <div className="absolute inset-0 flex animate-pulse items-center justify-center border-4 border-dashed border-red-500/70 bg-red-500/20 rounded-md">
+              <p className="rounded bg-red-500/50 px-2 py-1 text-xs font-bold text-white">UNSAFE ZONE</p>
+            </div>
+          )}
+          <div className="absolute -bottom-16 left-0 w-44 animate-in fade-in-50 rounded-lg bg-background/80 p-2 shadow-lg backdrop-blur-sm">
+            <h3 className="font-bold text-foreground">Person Detected</h3>
+            <div className="mt-1 space-y-1 text-xs">
+              <span>Helmet: <Badge variant={person.ppeStatus.helmet ? "secondary" : "destructive"}>{person.ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
+              <span className="ml-2">Jacket: <Badge variant={person.ppeStatus.jacket ? "secondary" : "destructive"}>{person.ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
+            </div>
           </div>
         </div>
-      )}
-       {!personInFrame && hasCameraPermission && (
+      ))}
+
+      {!personInFrame && hasCameraPermission && (
         <div className="absolute inset-0 flex items-center justify-center">
             <p className="rounded-full bg-black/30 px-3 py-1 font-medium text-white">Scanning for activity...</p>
         </div>
