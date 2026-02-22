@@ -118,38 +118,23 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
 
     const simulationInterval = setInterval(() => {
       const people: DetectedPerson[] = [];
-      const numPeople = 1 + Math.floor(Math.random() * 2); // 1 or 2 people
-
-      // Define some areas to avoid major overlap
-      const positions = [
-          // Area 1 (left side)
-          { 
-              top: `${10 + Math.random() * 10}%`, // 10-20%
-              left: `${10 + Math.random() * 15}%`, // 10-25%
-              width: `${25 + Math.random() * 10}%`, // 25-35%
-              height: `${60 + Math.random() * 15}%`, // 60-75%
-          },
-          // Area 2 (right side)
-          { 
-              top: `${15 + Math.random() * 10}%`, // 15-25%
-              left: `${50 + Math.random() * 15}%`, // 50-65%
-              width: `${25 + Math.random() * 10}%`, // 25-35%
-              height: `${60 + Math.random() * 15}%`, // 60-75%
-          }
-      ];
-      
-      // Shuffle positions to make it more random
-      positions.sort(() => Math.random() - 0.5);
+      const numPeople = Math.floor(Math.random() * 3); // 0, 1 or 2 people
 
       for (let i = 0; i < numPeople; i++) {
           const helmetOk = Math.random() > 0.3;
           const jacketOk = Math.random() > 0.3;
+          // Only one person can be in the unsafe zone for this simulation
           const inZone = i === 1 && Math.random() < 0.5;
 
           const person: DetectedPerson = {
               id: `person-${i + 1}`,
               ppeStatus: { helmet: helmetOk, jacket: jacketOk },
-              position: positions[i],
+              position: {
+                top: `${10 + Math.random() * 40}%`, // 10-50% from top
+                left: `${10 + Math.random() * 60}%`, // 10-70% from left
+                width: `${20 + Math.random() * 20}%`, // 20-40% width
+                height: `${40 + Math.random() * 30}%`, // 40-70% height
+              },
               inUnsafeZone: inZone,
           };
           people.push(person);
