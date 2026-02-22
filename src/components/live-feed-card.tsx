@@ -118,22 +118,21 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
 
     const simulationInterval = setInterval(() => {
       const people: DetectedPerson[] = [];
-      const numPeople = Math.floor(Math.random() * 3); // 0, 1 or 2 people
+      const numPeople = Math.random() > 0.4 ? 1 : 0; // Now detects 0 or 1 person.
 
-      for (let i = 0; i < numPeople; i++) {
+      if (numPeople === 1) {
           const helmetOk = Math.random() > 0.3;
           const jacketOk = Math.random() > 0.3;
-          // Only one person can be in the unsafe zone for this simulation
-          const inZone = i === 1 && Math.random() < 0.5;
+          const inZone = Math.random() < 0.2; // 20% chance of being in unsafe zone
 
           const person: DetectedPerson = {
-              id: `person-${i + 1}`,
+              id: `person-1`,
               ppeStatus: { helmet: helmetOk, jacket: jacketOk },
               position: {
-                top: `${10 + Math.random() * 40}%`, // 10-50% from top
-                left: `${10 + Math.random() * 60}%`, // 10-70% from left
-                width: `${20 + Math.random() * 20}%`, // 20-40% width
-                height: `${40 + Math.random() * 30}%`, // 40-70% height
+                top: `${15 + Math.random() * 30}%`, // Positioned more centrally
+                left: `${20 + Math.random() * 40}%`,
+                width: `${30 + Math.random() * 15}%`,
+                height: `${40 + Math.random() * 20}%`,
               },
               inUnsafeZone: inZone,
           };
