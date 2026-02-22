@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { collection, addDoc, query, orderBy, where, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
-import { useFirestore, useCollection } from "@/firebase"
+import { useFirestore, useCollection, useUser } from "@/firebase"
+import { useRouter } from "next/navigation"
 import { Alert, Attendance, Worker, WorkerFormData } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
 import { StatsCards } from "@/components/stats-cards"
@@ -19,32 +20,40 @@ import { FirestorePermissionError } from "@/firebase/errors"
 import { SafetyReportCard } from "@/components/safety-report-card"
 
 export default function DashboardPage() {
+  const { user, loading: userLoading } = useUser();
+  const router = useRouter();
   const firestore = useFirestore()
   const { toast } = useToast()
 
-  const workersRef = React.useMemo(() => firestore ? collection(firestore, 'workers') : null, [firestore]);
+  React.useEffect(() => {
+    if (!userLoading && !user) {
+      router.replace('/login');
+    }
+  }, [user, userLoading, router]);
+
+  const workersRef = React.useMemo(() => firestore && user ? collection(firestore, 'workers') : null, [firestore, user]);
   const { data: workers } = useCollection<Worker>(workersRef);
 
   const attendanceRef = React.useMemo(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     const todayStr = format(new Date(), "yyyy-MM-dd");
     return query(
       collection(firestore, 'attendance'),
       where('date', '==', todayStr),
       orderBy('time', 'desc')
     );
-  }, [firestore]);
+  }, [firestore, user]);
   const { data: attendance } = useCollection<Attendance>(attendanceRef);
 
   const alertsRef = React.useMemo(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     return query(
       collection(firestore, 'alerts'),
       where('timestamp', '>=', twentyFourHoursAgo),
       orderBy('timestamp', 'desc')
     );
-  }, [firestore]);
+  }, [firestore, user]);
   const { data: alerts } = useCollection<Alert>(alertsRef);
 
   const workersData = workers || [];
@@ -121,6 +130,14 @@ export default function DashboardPage() {
 
     // Send notification via AI flow
     sendAlertNotification({ alert: newAlertData });
+  }
+
+  if (userLoading || !user) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   return (
