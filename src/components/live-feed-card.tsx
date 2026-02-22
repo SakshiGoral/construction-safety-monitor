@@ -118,7 +118,7 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
 
     const simulationInterval = setInterval(() => {
       const people: DetectedPerson[] = [];
-      const numPeople = Math.random() > 0.4 ? 1 : 0; // Now detects 0 or 1 person.
+      const numPeople = Math.random() > 0.6 ? 1 : 0; // Now detects 0 or 1 person.
 
       if (numPeople === 1) {
           const helmetOk = Math.random() > 0.3;
@@ -129,10 +129,10 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
               id: `person-1`,
               ppeStatus: { helmet: helmetOk, jacket: jacketOk },
               position: {
-                top: `${15 + Math.random() * 30}%`, // Positioned more centrally
-                left: `${20 + Math.random() * 40}%`,
-                width: `${30 + Math.random() * 15}%`,
-                height: `${40 + Math.random() * 20}%`,
+                top: '15%',
+                left: '25%',
+                width: '50%',
+                height: '70%',
               },
               inUnsafeZone: inZone,
           };
