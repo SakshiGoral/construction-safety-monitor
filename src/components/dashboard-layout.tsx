@@ -16,7 +16,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { Home, Bell, Users, BarChart3, LogOut } from "lucide-react"
+import { Home, Bell, LogOut } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { Logo } from "./logo"
 
@@ -52,18 +52,6 @@ export default function DashboardLayout({
                 <SidebarMenuButton href="#" tooltip="Alerts">
                   <Bell />
                   <span>Alerts</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton href="#" tooltip="Workers">
-                  <Users />
-                  <span>Workers</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-               <SidebarMenuItem>
-                <SidebarMenuButton href="#" tooltip="Reports">
-                  <BarChart3 />
-                  <span>Reports</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

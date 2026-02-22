@@ -3,23 +3,19 @@
 import * as React from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Alert as AlertType, Attendance, Worker } from "@/lib/types"
+import { Alert as AlertType } from "@/lib/types"
 import { Video, TriangleAlert } from "lucide-react"
-import { format } from "date-fns"
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert"
 import { useToast } from "@/hooks/use-toast"
 
 type LiveFeedCardProps = {
-  workers: Worker[]
   onAddAlert: (alert: Omit<AlertType, 'id' | 'timestamp'>) => void
-  onAddAttendance: (attendance: Omit<Attendance, 'id'>) => void
 }
 
 const VIOLATION_COOLDOWN_MS = 10000; // 10 seconds
 
-export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedCardProps) {
+export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
   const [personInFrame, setPersonInFrame] = React.useState(false);
-  const [detectedWorker, setDetectedWorker] = React.useState<Worker | null>(null)
   const [ppeStatus, setPpeStatus] = React.useState<{ helmet: boolean; jacket: boolean }>({ helmet: true, jacket: true })
   const [inUnsafeZone, setInUnsafeZone] = React.useState(false)
   const [fallingObject, setFallingObject] = React.useState(false);
@@ -29,9 +25,9 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
 
   const lastAlertTimes = React.useRef<Record<string, number>>({})
 
-  const triggerAlert = React.useCallback((worker: Worker | null, violationType: AlertType['violationType']) => {
-    const workerId = worker?.workerId || 'N/A';
-    const workerName = worker?.name || 'Unknown Person';
+  const triggerAlert = React.useCallback((workerName: string | null, violationType: AlertType['violationType']) => {
+    const workerId = 'N/A';
+    const name = workerName || 'Unknown Person';
     
     const key = `${workerId}-${violationType}`
     const now = Date.now()
@@ -41,7 +37,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
       lastAlertTimes.current[key] = now
       onAddAlert({
         workerId: workerId,
-        workerName: workerName,
+        workerName: name,
         violationType,
         zone: violationType === 'Unsafe Zone' ? 'Zone C (Restricted)' : 'Zone A',
       })
@@ -85,42 +81,23 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
       const isPersonVisible = Math.random() < 0.8; // 80% chance a person is in the frame
       setPersonInFrame(isPersonVisible);
       
-      let currentWorker: Worker | null = null;
-      
       if (isPersonVisible) {
-        // If a person is visible, check if they are a known worker (50% chance if workers exist)
-        if (workers.length > 0 && Math.random() < 0.5) {
-            currentWorker = workers[Math.floor(Math.random() * workers.length)];
-            setDetectedWorker(currentWorker);
-            
-            // Log attendance for the known worker
-            onAddAttendance({
-                workerId: currentWorker.workerId,
-                name: currentWorker.name,
-                date: format(new Date(), "yyyy-MM-dd"),
-                time: format(new Date(), "HH:mm"),
-            });
-        } else {
-            setDetectedWorker(null);
-        }
-
         // --- Run detections for the visible person ---
 
         // 1. PPE detection
         const helmetOk = Math.random() > 0.3; // 70% chance of wearing helmet
         const jacketOk = Math.random() > 0.3; // 70% chance of wearing jacket
         setPpeStatus({ helmet: helmetOk, jacket: jacketOk });
-        if (!helmetOk) triggerAlert(currentWorker, 'No Helmet');
-        if (!jacketOk) triggerAlert(currentWorker, 'No Jacket');
+        if (!helmetOk) triggerAlert('Person', 'No Helmet');
+        if (!jacketOk) triggerAlert('Person', 'No Jacket');
 
         // 2. Unsafe Zone detection
         const inZone = Math.random() < 0.25; // 25% chance of being in an unsafe zone
         setInUnsafeZone(inZone);
-        if (inZone) triggerAlert(currentWorker, 'Unsafe Zone');
+        if (inZone) triggerAlert('Person', 'Unsafe Zone');
         
       } else {
         // No person in frame, reset states
-        setDetectedWorker(null);
         setPpeStatus({ helmet: true, jacket: true });
         setInUnsafeZone(false);
       }
@@ -135,7 +112,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
     }, 3500); // Run simulation every 3.5 seconds
 
     return () => clearInterval(simulationInterval)
-  }, [hasCameraPermission, workers, onAddAttendance, triggerAlert])
+  }, [hasCameraPermission, triggerAlert])
 
   return (
     <Card>
@@ -180,15 +157,7 @@ export function LiveFeedCard({ workers, onAddAlert, onAddAttendance }: LiveFeedC
 
           {personInFrame && (
             <div className="absolute bottom-4 left-4 rounded-lg bg-background/80 p-4 backdrop-blur-sm shadow-lg animate-in fade-in-50">
-              {detectedWorker ? (
-                <>
-                  <h3 className="font-bold text-lg text-foreground">{detectedWorker.name}</h3>
-                  <p className="text-sm text-muted-foreground">ID: {detectedWorker.workerId}</p>
-                </>
-              ) : (
-                 <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
-              )}
-
+               <h3 className="font-bold text-lg text-foreground">Person Detected</h3>
               <div className="mt-2 space-y-1 text-sm">
                 <span>Helmet: <Badge variant={ppeStatus.helmet ? "secondary" : "destructive"}>{ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
                 <span className="ml-2">Jacket: <Badge variant={ppeStatus.jacket ? "secondary" : "destructive"}>{ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
