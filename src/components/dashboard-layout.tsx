@@ -10,13 +10,9 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarFooter,
   SidebarInset,
 } from "@/components/ui/sidebar"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { Home, Bell, LogOut } from "lucide-react"
+import { Home } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { Logo } from "./logo"
 
@@ -48,30 +44,8 @@ export default function DashboardLayout({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton href="#" tooltip="Alerts">
-                  <Bell />
-                  <span>Alerts</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarContent>
-          <SidebarFooter>
-            <Separator className="my-2" />
-            <div className="flex items-center gap-3 p-2">
-              <Avatar className="h-10 w-10">
-                <AvatarImage src="https://picsum.photos/seed/admin/100/100" alt="Admin" />
-                <AvatarFallback>AD</AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col">
-                <span className="font-medium text-sm">Site Admin</span>
-                <span className="text-xs text-muted-foreground">admin@siteguard.ai</span>
-              </div>
-              <Button variant="ghost" size="icon" className="ml-auto">
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
-          </SidebarFooter>
         </Sidebar>
         <SidebarInset>
           {children}

@@ -2,8 +2,8 @@
 
 import * as React from "react"
 import { collection, addDoc, query, orderBy, where, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
-import { useFirestore, useCollection, useUser } from "@/firebase"
-import { useRouter } from "next/navigation"
+import { useAuth, useFirestore, useCollection, useUser } from "@/firebase"
+import { signInAnonymously } from "firebase/auth"
 import { Alert } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
 import { LiveFeedCard } from "@/components/live-feed-card"
@@ -12,25 +12,27 @@ import { errorEmitter } from "@/firebase/error-emitter"
 import { FirestorePermissionError } from "@/firebase/errors"
 
 export default function DashboardPage() {
+  const auth = useAuth();
   const { user, loading: userLoading } = useUser();
-  const router = useRouter();
   const firestore = useFirestore()
 
   React.useEffect(() => {
-    if (!userLoading && !user) {
-      router.replace('/login');
+    if (!userLoading && !user && auth) {
+      signInAnonymously(auth).catch((error) => {
+        console.error("Anonymous sign-in failed:", error);
+      });
     }
-  }, [user, userLoading, router]);
+  }, [user, userLoading, auth]);
 
   const alertsRef = React.useMemo(() => {
-    if (!firestore || !user) return null;
+    if (!firestore) return null;
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     return query(
       collection(firestore, 'alerts'),
       where('timestamp', '>=', twentyFourHoursAgo),
       orderBy('timestamp', 'desc')
     );
-  }, [firestore, user]);
+  }, [firestore]);
   const { data: alerts } = useCollection<Alert>(alertsRef);
 
   const alertsData = alerts || [];
@@ -55,7 +57,7 @@ export default function DashboardPage() {
      });
   }
 
-  if (userLoading || !user) {
+  if (userLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <p>Loading...</p>
