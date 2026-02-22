@@ -1,31 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { collection, addDoc, query, orderBy, serverTimestamp, DocumentData, CollectionReference, where } from "firebase/firestore"
-import { useFirestore, useCollection } from "@/firebase"
+import { collection, addDoc, serverTimestamp, DocumentData, CollectionReference } from "firebase/firestore"
+import { useFirestore } from "@/firebase"
 import { Alert } from "@/lib/types"
 import DashboardLayout from "@/components/dashboard-layout"
 import { LiveFeedCard } from "@/components/live-feed-card"
-import { AlertsCard } from "@/components/alerts-card"
 import { errorEmitter } from "@/firebase/error-emitter"
 import { FirestorePermissionError } from "@/firebase/errors"
 
 export default function DashboardPage() {
   const firestore = useFirestore()
-
-  const alertsRef = React.useMemo(() => {
-    if (!firestore) return null;
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    return query(
-      collection(firestore, 'alerts'),
-      where('timestamp', '>=', twentyFourHoursAgo),
-      orderBy('timestamp', 'desc')
-    );
-  }, [firestore]);
-
-  const { data: alerts, loading: alertsLoading } = useCollection<Alert>(alertsRef);
-
-  const alertsData = alerts || [];
 
   const handleAddAlert = async (newAlertData: Omit<Alert, "id" | "timestamp">) => {
     if (!firestore) return;
@@ -47,25 +32,10 @@ export default function DashboardPage() {
      });
   }
 
-  if (alertsLoading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <p>Loading...</p>
-      </div>
-    );
-  }
-
   return (
     <DashboardLayout>
       <main className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
-          <div className="lg:col-span-2 space-y-4">
-            <LiveFeedCard onAddAlert={handleAddAlert} />
-          </div>
-          <div className="space-y-4 lg:col-span-1">
-            <AlertsCard alerts={alertsData} />
-          </div>
-        </div>
+        <LiveFeedCard onAddAlert={handleAddAlert} />
       </main>
     </DashboardLayout>
   )
