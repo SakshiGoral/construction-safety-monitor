@@ -120,39 +120,45 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
       const people: DetectedPerson[] = [];
       const numPeople = 1 + Math.floor(Math.random() * 2); // 1 or 2 people
 
-      // Person on the left
-      if (numPeople >= 1) {
-          const helmetOk = Math.random() > 0.3;
-          const jacketOk = Math.random() > 0.3;
-          const person: DetectedPerson = {
-              id: 'person-1',
-              ppeStatus: { helmet: helmetOk, jacket: jacketOk },
-              position: { top: '15%', left: '15%', width: '30%', height: '70%' },
-              inUnsafeZone: false,
-          };
-          people.push(person);
-          if (!helmetOk) triggerAlert('Person 1', 'No Helmet');
-          if (!jacketOk) triggerAlert('Person 1', 'No Jacket');
-      }
+      // Define some areas to avoid major overlap
+      const positions = [
+          // Area 1 (left side)
+          { 
+              top: `${10 + Math.random() * 10}%`, // 10-20%
+              left: `${10 + Math.random() * 15}%`, // 10-25%
+              width: `${25 + Math.random() * 10}%`, // 25-35%
+              height: `${60 + Math.random() * 15}%`, // 60-75%
+          },
+          // Area 2 (right side)
+          { 
+              top: `${15 + Math.random() * 10}%`, // 15-25%
+              left: `${50 + Math.random() * 15}%`, // 50-65%
+              width: `${25 + Math.random() * 10}%`, // 25-35%
+              height: `${60 + Math.random() * 15}%`, // 60-75%
+          }
+      ];
+      
+      // Shuffle positions to make it more random
+      positions.sort(() => Math.random() - 0.5);
 
-      // Person on the right
-      if (numPeople >= 2) {
+      for (let i = 0; i < numPeople; i++) {
           const helmetOk = Math.random() > 0.3;
           const jacketOk = Math.random() > 0.3;
-          const inZone = Math.random() < 0.5;
+          const inZone = i === 1 && Math.random() < 0.5;
+
           const person: DetectedPerson = {
-              id: 'person-2',
+              id: `person-${i + 1}`,
               ppeStatus: { helmet: helmetOk, jacket: jacketOk },
-              position: { top: '20%', left: '50%', width: '35%', height: '75%' },
+              position: positions[i],
               inUnsafeZone: inZone,
           };
           people.push(person);
 
-          if (!helmetOk) triggerAlert('Person 2', 'No Helmet');
-          if (!jacketOk) triggerAlert('Person 2', 'No Jacket');
-          if (inZone) triggerAlert('Person 2', 'Unsafe Zone');
+          if (!helmetOk) triggerAlert(null, 'No Helmet');
+          if (!jacketOk) triggerAlert(null, 'No Jacket');
+          if (inZone) triggerAlert(null, 'Unsafe Zone');
       }
-
+      
       setDetectedPeople(people);
 
       // Falling object detection
@@ -220,11 +226,10 @@ export function LiveFeedCard({ onAddAlert }: LiveFeedCardProps) {
               <p className="rounded bg-red-500/50 px-2 py-1 text-xs font-bold text-white">UNSAFE ZONE</p>
             </div>
           )}
-          <div className="absolute -bottom-16 left-0 w-44 animate-in fade-in-50 rounded-lg bg-background/80 p-2 shadow-lg backdrop-blur-sm">
-            <h3 className="font-bold text-foreground">Person Detected</h3>
-            <div className="mt-1 space-y-1 text-xs">
+          <div className="absolute -bottom-12 left-0 w-44 animate-in fade-in-50 rounded-lg bg-background/80 p-2 shadow-lg backdrop-blur-sm">
+            <div className="space-y-1 text-xs">
               <span>Helmet: <Badge variant={person.ppeStatus.helmet ? "secondary" : "destructive"}>{person.ppeStatus.helmet ? "OK" : "MISSING"}</Badge></span>
-              <span className="ml-2">Jacket: <Badge variant={person.ppeStatus.jacket ? "secondary" : "destructive"}>{person.ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
+              <span className="mt-1 block">Jacket: <Badge variant={person.ppeStatus.jacket ? "secondary" : "destructive"}>{person.ppeStatus.jacket ? "OK" : "MISSING"}</Badge></span>
             </div>
           </div>
         </div>
